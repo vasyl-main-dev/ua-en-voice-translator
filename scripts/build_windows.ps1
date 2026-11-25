@@ -50,7 +50,6 @@ $env:VOICE_TRANSLATOR_DEVICE = "cuda"
 if ($LASTEXITCODE -ne 0) {
     throw "Packaged CPU runtime check failed with exit code $LASTEXITCODE."
 }
-Remove-Item Env:VOICE_TRANSLATOR_DEVICE -ErrorAction SilentlyContinue
 
 $InnoSetupCompiler = Join-Path `
     ${env:ProgramFiles(x86)} `
@@ -66,4 +65,41 @@ if ($LASTEXITCODE -ne 0) {
     throw "Inno Setup failed with exit code $LASTEXITCODE."
 }
 
+if ($env:GITHUB_ACTIONS -eq "true") {
+    $SetupExecutable = Get-ChildItem -LiteralPath "installer_output" -Filter "*-$Mode-Setup-*.exe" -File
+    if (@($SetupExecutable).Count -ne 1) {
+        throw "Expected exactly one Setup executable for the $Mode package."
+    }
+
+    $SmokeInstallDirectory = Join-Path $env:RUNNER_TEMP "UA EN Voice Translator smoke test"
+    $SetupLog = Join-Path $env:RUNNER_TEMP "voice-translator-$Mode-setup.log"
+    $SetupArguments = @(
+        "/SP-"
+        "/VERYSILENT"
+        "/SUPPRESSMSGBOXES"
+        "/NORESTART"
+        "/LANG=ukrainian"
+        "/NOICONS"
+        "/MERGETASKS=!desktopicon"
+        "/DIR=$([char]34)$SmokeInstallDirectory$([char]34)"
+        "/LOG=$([char]34)$SetupLog$([char]34)"
+    )
+    $SetupProcess = Start-Process -FilePath $SetupExecutable.FullName `
+        -ArgumentList $SetupArguments -WindowStyle Hidden -Wait -PassThru
+    if ($SetupProcess.ExitCode -ne 0) {
+        Get-Content -LiteralPath $SetupLog -Tail 30 -ErrorAction SilentlyContinue
+        throw "Installer smoke test failed with exit code $($SetupProcess.ExitCode)."
+    }
+
+    $InstalledExecutable = Join-Path $SmokeInstallDirectory "$ApplicationDirectoryName.exe"
+    $InstalledProcess = Start-Process -FilePath $InstalledExecutable `
+        -ArgumentList "--runtime-check" -WindowStyle Hidden -Wait -PassThru
+    if ($InstalledProcess.ExitCode -ne 0) {
+        throw "Installed CPU runtime check failed with exit code $($InstalledProcess.ExitCode)."
+    }
+
+    Write-Host "Verified installation and CPU runtime for the $Mode package."
+}
+
+Remove-Item Env:VOICE_TRANSLATOR_DEVICE -ErrorAction SilentlyContinue
 Write-Host "Installer created in installer_output"
