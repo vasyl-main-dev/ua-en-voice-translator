@@ -22,9 +22,9 @@ Use Windows 10 or 11 x64 on an Intel or AMD processor. A microphone is required 
 | **Online** | Downloads Whisper `medium` and NLLB-200 on first use. It caches the models in `%LOCALAPPDATA%\UA-EN Voice Translator\models` for later offline use. |
 | **Offline** | Includes both models and can be installed and used without internet access. |
 
-Both installers bundle the Python runtime and use the CPU. To try a test build, open a successful run of [Build Windows installers](https://github.com/vasyl-main-dev/ua-en-voice-translator/actions/workflows/build-windows-installers.yml), download the matching ZIP from **Artifacts**, extract it, and run the Setup executable. GitHub retains these test archives temporarily.
+Both installers bundle the Python runtime and use the CPU. Download the **Online** Windows x64 ZIP from [GitHub Releases](https://github.com/vasyl-main-dev/ua-en-voice-translator/releases), extract it, and run the Setup executable. Development builds, including the Offline package, are available from successful [GitHub Actions runs](https://github.com/vasyl-main-dev/ua-en-voice-translator/actions/workflows/build-windows-installers.yml) while their artifacts are retained.
 
-The test packages are unsigned. Windows Smart App Control can block their execution when enabled.
+The Windows installers are unsigned. Windows Smart App Control can block their execution when enabled.
 
 ## Use the application
 
