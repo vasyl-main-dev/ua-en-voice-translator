@@ -1,0 +1,71 @@
+name: Publish Windows release v0.3.0
+
+on:
+  push:
+    branches:
+      - release/publish-v0.3.0
+    paths:
+      - .github/workflows/publish-windows-v0.3.0.yml
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: publish-windows-v0.3.0
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: v0.3.0
+      RELEASE_COMMIT: 838fc487750e0c41801021e1d78edc16f9d5072b
+      ARTIFACT_ID: '16671559873'
+      ARCHIVE_SHA256: cb47f75bcb5ad05327bef966e6447cd58d75aa7ff82e9e6966c5820b2d27c840
+    steps:
+      - name: Verify tested archive and publish the release
+        shell: bash
+        run: |
+          release_asset="$RUNNER_TEMP/UA-EN-Voice-Translator-Online-0.3.0-Windows-x64.zip"
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > "$release_asset"
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "$release_asset" | sha256sum --check
+
+          cat > "$RUNNER_TEMP/release-notes.md" <<'RELEASE_NOTES'
+          A Windows desktop translator for Ukrainian ↔ English text and speech.
+
+          ## Download and install
+
+          Download **UA-EN-Voice-Translator-Online-0.3.0-Windows-x64.zip** from Assets below, extract the ZIP, and run `UA-EN-Voice-Translator-online-Setup-0.3.0.exe`.
+
+          - Windows 10 or 11 x64 on an Intel or AMD processor.
+          - 16 GB of RAM is recommended. A microphone is needed for voice input.
+          - The installer includes Python and runs on CPU.
+          - The first use of voice and text translation downloads Whisper `medium` and NLLB-200 Distilled 600M. After the download, both modes work offline.
+
+          ## What's included
+
+          - Two-way text and continuous microphone translation.
+          - Side-by-side transcription and translation.
+          - Installation and CPU startup verified in GitHub Actions. Offline use was also tested on a Windows PC after the first model download.
+
+          The installer is unsigned. Windows Smart App Control may block installation when enabled.
+
+          SHA-256 of the ZIP: `cb47f75bcb5ad05327bef966e6447cd58d75aa7ff82e9e6966c5820b2d27c840`.
+          RELEASE_NOTES
+
+          gh release create "$RELEASE_TAG" "$release_asset" \
+            --target "$RELEASE_COMMIT" \
+            --title "UA ↔ EN Voice Translator v0.3.0" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --draft
+
+          release_id=$(gh api "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name == "v0.3.0" and .draft) | .id')
+          test -n "$release_id"
+          gh api "repos/$GH_REPO/releases/$release_id/assets" | jq -e \
+            --arg name "${release_asset##*/}" --arg digest "sha256:$ARCHIVE_SHA256" \
+            'any(.[]; .name == $name and .state == "uploaded" and .size == 221100862 and .digest == $digest)'
+
+          gh release edit "$RELEASE_TAG" --draft=false --latest
